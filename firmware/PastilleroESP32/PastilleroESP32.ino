@@ -299,8 +299,8 @@ MIICPzCCAcWgAwIBAgIQBVVWvPJepDU1w6QP1atFcjAKBggqhkjOPQQDAzBhMQsw
 CQYDVQQGEwJVUzEVMBMGA1UEChMMRGlnaUNlcnQgSW5jMRkwFwYDVQQLExB3d3cu
 ZGlnaWNlcnQuY29tMSAwHgYDVQQDExdEaWdpQ2VydCBHbG9iYWwgUm9vdCBHMzAe
 Fw0xMzA4MDExMjAwMDBaFw0zODAxMTUxMjAwMDBaMGExCzAJBgNVBAYTAlVTMRUw
-EwYDVQQKEwxEaWdpQ2VydCBJbmMxGTAXBgNVBAsTEHd3dy5kaWdpY2VydC5jb20x
-IDAeBgNVBAMTF0RpZ2lDZXJ0IEdsb2JhbCBSb290IEczMHYwEAYHKoZIzj0CAQYF
+EwYDVQQKEwxEaWdpQ2VydCBJbmMxGTAXBgNVBAsTEHd3dy5kaWdpY2VydC5j
+b20xIDAeBgNVBAMTF0RpZ2lDZXJ0IEdsb2JhbCBSb290IEczMHYwEAYHKoZIzj0CAQYF
 K4EEACIDYgAE3afZu4q4C/sLfyHS8L6+c/MzXRq8NOrexpu80JX28MzQC7phW1FG
 fp4tn+6OYwwX7Adw9c+ELkCDnOg/QW07rdOkFFk2eJ0DQ+4QE2xy3q6Ip6FrtUPO
 Z9wj/wMco+I+o0IwQDAPBgNVHRMBAf8EBTADAQH/MA4GA1UdDwEB/wQEAwIBhjAd
@@ -634,7 +634,7 @@ c6wjOy0AvzVVdAlJ2ElYGn+SNuZRkg7zJn0cTRe8yexDJtC/QV9AqURE9JnnV4ee
 UB9XVKg+/XRjL7FQZQnmWEIuQxpMtPAlR1n6BB6T1CZGSlCBst6+eLf8ZxXhyVeE
 Hg9j1uliutZfVS7qXMYoCAQlObgOK6nyTJccBz8NUvXt7y+CDwIDAQABo0IwQDAd
 BgNVHQ4EFgQUU3m/WqorSs9UgOHYm8Cd8rIDZsswDgYDVR0PAQH/BAQDAgEGMA8G
-A1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQEMBQADggIBAFzUfA3P9wF9QZllDHPF
+A1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQEMBQADggIBAAFzUfA3P9wF9QZllDHPF
 Up/L+M+ZBn8b2kMVn54CVVeWFPFSPCeHlCjtHzoBN6J2/FNQwISbxmtOuowhT6KO
 VWKR82kV2LyI48SqC/3vqOlLVSoGIG1VeCkZ7l8wXEskEVX/JJpuXior7gtNn3/3
 ATiUFJVDBwn7YKnuHKsSjKCaXqeYalltiz8I+8jRRa8YFWSQEg9zKC7F4iRO/Fjs
@@ -723,8 +723,10 @@ alqaTQ==
 // Lectura: Conserva PUL=25 y DIR=26 del original; 27 permite pull-up del botón y 34 es entrada analógica sin pull-up
 // Lectura: interno.
 constexpr int PIN_PUL = 25, PIN_DIR = 26, PIN_BUTTON = 27, PIN_OPTICAL = 34;
-// Lectura: Salidas de avisador y LED; usar resistencias/etapa de potencia y niveles adecuados al componente real.
-constexpr int PIN_BUZZER = 14, PIN_READY = 18, PIN_ALERT = 19;
+// Lectura: Salidas de avisador y LED RGB; usar resistencias/etapa de potencia y niveles adecuados al componente real.
+constexpr int PIN_BUZZER = 14;
+constexpr int PIN_RGB_R = 19, PIN_RGB_G = 18, PIN_RGB_B = 17;
+constexpr bool RGB_COMMON_ANODE = false; // false = Cátodo común (pata larga a GND), true = Ánodo común (pata larga a 3.3V)
 constexpr int OPTICAL_THRESHOLD = 1800;  // Comprobar polaridad y umbral con el sensor real en la fase física autorizada.
 
 // Periféricos V2: quedan bloqueados localmente hasta validar el montaje. Nunca se activan en DRY_RUN.
@@ -1694,8 +1696,12 @@ void configurarMotorYSensores() {
     motor.enableOutputs();
     pinMode(PIN_BUTTON, INPUT_PULLUP);
     pinMode(PIN_BUZZER, OUTPUT);
-    pinMode(PIN_READY, OUTPUT);
-    pinMode(PIN_ALERT, OUTPUT);
+    pinMode(PIN_RGB_R, OUTPUT);
+    pinMode(PIN_RGB_G, OUTPUT);
+    pinMode(PIN_RGB_B, OUTPUT);
+    digitalWrite(PIN_RGB_R, RGB_COMMON_ANODE ? HIGH : LOW);
+    digitalWrite(PIN_RGB_G, RGB_COMMON_ANODE ? HIGH : LOW);
+    digitalWrite(PIN_RGB_B, RGB_COMMON_ANODE ? HIGH : LOW);
     // Lectura: Conserva inversión de DIR y STEP del montaje original; no altera la secuencia de
     // compartimentos.
     motor.setPinsInverted(true, true);
@@ -1874,8 +1880,12 @@ void tareaPantalla(void*) {
 void actualizarIndicadores(uint32_t ms) {
     indicadores.tick(controlador.state, ms, confirmacionReciente, preferencias);
 #if !PASTILLERO_DRY_RUN
-    digitalWrite(PIN_ALERT, indicadores.alert);
-    digitalWrite(PIN_READY, indicadores.ready);
+    auto escribirRgb = [](int pin, bool encendido) {
+        digitalWrite(pin, (encendido != RGB_COMMON_ANODE) ? HIGH : LOW);
+    };
+    escribirRgb(PIN_RGB_R, indicadores.alert);
+    escribirRgb(PIN_RGB_G, indicadores.ready);
+    escribirRgb(PIN_RGB_B, false);
     digitalWrite(PIN_BUZZER, indicadores.buzzer);
     if (PASTILLERO_PUMP_AVAILABLE)
         digitalWrite(PIN_PUMP, indicadores.pump ? HIGH : LOW);

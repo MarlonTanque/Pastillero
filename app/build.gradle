@@ -31,9 +31,9 @@ android {
         targetSdk 36
         // Lectura: Número creciente de actualización para instalar esta entrega encima de la anterior, conservando sus
         // Lectura: datos.
-        versionCode 8
+        versionCode 9
         // Lectura: Etiqueta de esta entrega; Room usa esquema 4 y conserva las migraciones anteriores.
-        versionName '2.1-wifi-simulacion'
+        versionName '2.2-wifi-permisos'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         buildConfigField 'String', 'FIREBASE_API_KEY', quoted('apiKey', '')
         buildConfigField 'String', 'FIREBASE_APP_ID', quoted('appId', '')
